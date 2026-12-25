@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f7fa">
+  <title>模拟交易 · Stock Replay</title>
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/practice.css">
+  <script defer src="/static/vendor/echarts.min.js"></script>
+  <script defer src="/static/practice.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/"><span class="brand-symbol" aria-hidden="true">▥</span><span>Stock Replay<small>股票时光机</small></span></a>
+    <nav aria-label="页面导航"><a href="/">K 线与分时回放</a><a class="active" href="/practice" aria-current="page">模拟交易</a><a href="/analysis01">分析 1</a></nav>
+    <span class="local-badge"><i></i>本地模拟账户</span>
+  </header>
+  <main class="workspace">
+    <div class="intro"><div><span class="eyebrow">15 MINUTE PRACTICE</span><h1>看见当下，练习每次决策。</h1></div><p>日 K 与 15 分钟同屏 · 当天逐阶段操作 · 只沿时间向前</p></div>
+
+    <details id="setup-panel" class="panel setup" open>
+      <summary><span>练习设置 <small id="setup-summary">选择股票与起点，开始独立账户</small></span><span class="summary-hint">新建 / 恢复</span></summary>
+      <div class="setup-body">
+        <form id="practice-create-form" class="setup-grid">
+          <div class="field stock-field"><label for="practice-stock">练习股票</label><div class="stock-input-wrap"><input id="practice-stock" type="search" autocomplete="off" placeholder="输入代码或名称" aria-controls="practice-search-results" aria-expanded="false"><div id="practice-search-results" class="search-results" role="listbox" hidden></div></div><div class="stock-neighbors"><button id="practice-stock-prev" type="button" disabled>← 上一支</button><span id="practice-draft-stock">尚未选择股票</span><button id="practice-stock-next" type="button" disabled>下一支 →</button></div></div>
+          <div class="field"><label for="practice-start-date">开始日期 <span>可留空</span></label><input id="practice-start-date" type="date"><small>留空使用默认历史起点</small></div>
+          <div class="field"><label for="practice-start-time">开始阶段</label><select id="practice-start-time"><option value="">当天第一根（自动）</option><option>09:25</option><option>09:30</option><option>09:45</option><option>10:00</option><option>10:15</option><option>10:30</option><option>10:45</option><option>11:00</option><option>11:15</option><option>11:30</option><option>13:15</option><option>13:30</option><option>13:45</option><option>14:00</option><option>14:15</option><option>14:30</option><option>14:45</option><option>15:00</option></select><small>自动保留源数据的实际首根时刻</small></div>
+          <div class="field"><label for="practice-initial-cash">初始资金 <span>元</span></label><input id="practice-initial-cash" type="number" min="1000" max="1000000000" step="0.01" value="100000"><label class="checkbox"><input id="practice-tplus" type="checkbox" checked>采用 T+1 练习规则</label></div>
+          <div class="field create-field"><button id="practice-create" class="button primary" type="submit">开始新练习 <span aria-hidden="true">→</span></button><small>每次新建独立资金和持仓</small></div>
+        </form>
+        <div class="resume-row"><label for="practice-history">已有练习</label><select id="practice-history"><option value="">正在读取练习记录…</option></select><button id="practice-resume" type="button" class="button subtle" disabled>恢复选中练习</button><span>切换设置不会改变当前账户；新建保留旧记录。</span></div>
+      </div>
+    </details>
+
+    <div id="practice-notice" class="notice" role="status" hidden></div>
+    <div id="practice-retry-panel" class="notice retry-notice" role="alert" hidden><div><strong>本次请求的结果尚未确认</strong><p id="practice-retry-text"></p></div><button id="practice-retry" class="button subtle" type="button">核对并重试本次操作</button></div>
+
+    <section class="panel account-panel" aria-label="模拟账户">
+      <div class="account-heading"><div class="stock-heading"><h2 id="practice-name">尚未开始练习</h2><span id="practice-code">—</span><span class="tag">15 分钟</span></div><div class="account-id"><span id="practice-account-id">账户保存在本地服务</span><button id="practice-refresh" class="button text-button" type="button" disabled>同步账户</button></div></div>
+      <div id="practice-signal-source" class="signal-source" hidden><strong id="practice-signal-title"></strong><span id="practice-signal-detail"></span></div>
+      <div class="account-grid">
+        <div class="account-metric principal"><span>总资产 <small>元</small></span><strong id="practice-equity">—</strong><small id="practice-capital-note">初始资金 —</small></div>
+        <div class="account-metric"><span>可用资金</span><strong id="practice-cash">—</strong><small>无需占用真实资金</small></div>
+        <div class="account-metric"><span>持仓 / 可卖 <small>股</small></span><strong id="practice-position">—</strong><small id="practice-available">可卖 —</small></div>
+        <div class="account-metric"><span>持仓均价 / 当前价</span><strong id="practice-average">—</strong><small id="practice-price">当前 —</small></div>
+        <div class="account-metric"><span>浮动 / 已实现盈亏</span><strong id="practice-unrealized">—</strong><small id="practice-realized">已实现 —</small></div>
+        <div class="account-metric"><span>总盈亏</span><strong id="practice-pnl">—</strong><small id="practice-return">收益率 —</small></div>
+      </div>
+    </section>
+
+    <details id="practice-screen-panel" class="panel screen-panel">
+      <summary><span>日 K · MACD 金叉信号 <small id="practice-screen-summary">选择历史窗口，逐个信号点练习</small></span><span class="summary-hint">展开 / 收起</span></summary>
+      <div class="screen-body">
+        <div class="screen-controls"><div class="screen-period"><span>信号周期</span><strong>日 K · MACD（12, 26, 9）</strong></div><label for="practice-screen-lookback">固定历史窗口<select id="practice-screen-lookback"><option value="1">最近 1 根日 K</option><option value="3">最近 3 根日 K</option><option value="5">最近 5 根日 K</option><option value="10">最近 10 根日 K</option><option value="20">最近 20 根日 K</option></select></label><button id="practice-screen-start" class="button primary" type="button" disabled>筛选日 K 金叉信号</button><button id="practice-screen-cancel" class="button subtle" type="button" hidden disabled>取消扫描</button><button id="practice-screen-recover" class="button subtle" type="button" hidden>恢复已有扫描</button><button id="practice-screen-exit" class="button text-button" type="button" hidden>退出信号池</button></div>
+        <p class="screen-rule">日 K 金叉：前一根 DIF ≤ DEA，信号日 DIF > DEA。以筛选时此前已收盘日为截止，扫描固定历史窗口内的每个金叉事件，同一股票可以出现多个信号。点击信号从该日 15:00 收盘开始独立练习；15 分钟仅用于回放，不参与 MACD 筛选。价格与指标均为信号当时的值。</p>
+        <div id="practice-screen-status" class="screen-status" role="status">先开始练习，再筛选日 K 金叉信号。信号池建立后保持固定，推进回放不会改变信号顺序。</div>
+        <progress id="practice-screen-progress" max="1" value="0" hidden aria-label="MACD股票扫描进度"></progress>
+        <p id="practice-screen-error" class="screen-error" role="alert" hidden></p>
+        <details id="practice-screen-warnings" class="screen-warnings" hidden><summary id="practice-screen-warning-count">扫描数据提示</summary><div id="practice-screen-warning-items"></div></details>
+        <div id="practice-screen-results-wrap" class="table-scroll screen-results" hidden><table><thead><tr><th>股票</th><th>信号日收盘</th><th>信号价格</th><th>DIF / DEA</th><th>MACD 柱值</th><th>练习</th></tr></thead><tbody id="practice-screen-results"></tbody></table></div>
+      </div>
+    </details>
+
+    <section class="panel operation-panel" aria-label="推进与模拟下单">
+      <div class="stock-navigation"><div><strong id="practice-navigation-mode">日 K 金叉信号点</strong><span id="practice-navigation-caption">先筛选日 K 信号，再逐个进入信号日收盘练习</span></div><div class="stock-navigation-actions"><button id="practice-switch-prev" class="button subtle" type="button" disabled>← 上一个信号点</button><button id="practice-switch-next" class="button primary" type="button" disabled>下一个信号点 →</button></div></div>
+      <div class="playback-row"><div class="clock"><span id="practice-clock-label">当前阶段</span><strong id="practice-clock">—</strong><small id="practice-playback-status">等待开始</small></div><div class="playback-actions"><button id="practice-play" class="button subtle" type="button" disabled>▶ 自动推进</button><button id="practice-step" class="button subtle" type="button" disabled>下一阶段</button><button id="practice-step-four" class="button subtle" type="button" disabled>前进 4 阶段</button><button id="practice-next-day" class="button subtle" type="button" disabled>下一天 →</button><label class="speed-setting" for="practice-speed">间隔<select id="practice-speed"><option value="2500">2.5 秒</option><option value="1000">1 秒</option><option value="5000">5 秒</option></select></label></div></div>
+      <div class="order-row"><div class="order-price"><span>当前模拟成交价</span><strong id="practice-order-price">—</strong><small id="practice-order-basis">当前阶段价格</small></div><div class="quantity-field"><label for="practice-quantity">下单数量 <span>股</span></label><input id="practice-quantity" type="number" min="100" max="100000000" step="100" value="100" inputmode="numeric"><div class="quantity-shortcuts"><button type="button" data-quantity="100">100</button><button type="button" data-quantity="500">500</button><button type="button" data-quantity="1000">1,000</button><button id="practice-all-sell" type="button" disabled>全部可卖</button></div></div><div class="order-buttons"><button id="practice-buy" class="button buy-button" type="button" disabled>模拟买入</button><button id="practice-sell" class="button sell-button" type="button" disabled>模拟卖出</button></div><div class="order-explanation"><strong id="practice-order-estimate">预估金额 —</strong><span id="practice-rule-summary">100 股整数倍 · 默认 T+1</span><small>按当前已知阶段价格模拟成交；不计费用、滑点，不模拟真实撮合。</small></div></div>
+    </section>
+
+    <section class="panel combined-panel" aria-label="日K与15分钟同屏交易图">
+      <div class="combined-heading"><div><span class="eyebrow">ONE MOMENT · TWO VIEWS</span><h2>日 K 与 15 分钟同屏</h2></div><div class="combined-tools"><span class="trade-legend"><i class="legend-dot signal"></i>日 K 金叉 <i class="legend-dot buy"></i>买入 <i class="legend-dot sell"></i>卖出</span><label class="checkbox ma-switch"><input id="practice-show-ma" type="checkbox" checked>MA 5 / 10 / 20</label></div></div>
+      <div class="chart-workspace"><div class="dual-charts">
+        <section class="chart-card daily-card" aria-label="日K主图与当前日动态聚合">
+          <div class="chart-heading"><h2>日 K <span>趋势参考</span></h2><span id="practice-daily-state" class="tag">等待开始</span></div>
+          <div class="chart-meta"><span id="practice-daily-caption">历史日 K + 当天已知阶段聚合</span></div>
+          <div class="chart-wrap"><div id="practice-daily-chart" class="practice-chart" aria-label="历史日K及当前已知日K与成交量"></div><div id="practice-daily-empty" class="chart-empty"><span>▥</span><strong>等待日 K 数据</strong><small>开始练习后，当前日 K 随右侧已知阶段更新</small></div></div>
+          <div class="chart-caption"><span id="practice-observed-bars">日 K 随已知行情更新</span><span id="practice-price-basis">源价格口径</span></div>
+        </section>
+        <section class="chart-card minute-card" aria-label="当天15分钟决策图">
+          <div class="chart-heading"><h2>15 分钟 <span>模拟买卖</span></h2></div>
+          <div class="chart-meta"><span id="practice-minute-range">仅显示当前日期已推进的阶段</span></div>
+          <div class="chart-wrap"><div id="practice-minute-chart" class="practice-chart" aria-label="当天已知15分钟K线与成交量"></div><div id="practice-minute-empty" class="chart-empty"><span>◷</span><strong>从一根 K 线开始</strong><small>随推进逐根展开</small></div></div>
+          <div class="chart-caption"><span id="practice-day-progress">当天结束后自动跨日</span></div>
+        </section>
+      </div></div>
+    </section>
+
+    <section class="panel trades-panel"><div class="section-heading"><div><span class="eyebrow">PRACTICE JOURNAL</span><h2>模拟成交记录</h2></div><span id="practice-trade-count">0 笔成交</span></div><div class="table-scroll"><table><thead><tr><th>成交时点</th><th>方向</th><th>成交价</th><th>数量（股）</th><th>成交金额</th><th>本笔已实现盈亏</th><th>成交后现金</th></tr></thead><tbody id="practice-trades"><tr><td colspan="7" class="empty-cell">暂未进行模拟买卖</td></tr></tbody></table></div></section>
+    <aside id="practice-warnings" class="data-notes" hidden></aside>
+    <details class="practice-notes"><summary>练习规则与数据说明</summary><div><p>每个练习是单股票独立账户。买卖数量按 100 股整数倍处理；启用 T+1 时，本练习当天买入的数量到后续有数据的交易日期才能卖出。这里采用简化的练习规则，不重建各市场全部历史交易细则。</p><p>每次决策使用当前已知阶段的价格模拟成交。09:25、09:30 等竞价阶段保留源时间标签，不冒充完整的 15 分钟交易区间。成交量为零或阶段不可交易时，买卖按钮禁用；没有对成交容量、涨跌停排队、交易费用或滑点做真实撮合。盈亏仅用于本地训练。</p><p>左侧展示历史日 K 与当天由已知阶段聚合的日 K；右侧只显示操作当天已推进的阶段。当天日 K 的开高低收与成交量随推进更新，未展示阶段不参与计算。两图保持相近的蜡烛间距，空白位置不代表未来行情。到达当天最后阶段后，点击“下一阶段”会进入下一有数据日期的首根；“下一天”直接跳至下一有数据日期首根。缺失日期或阶段不会补造行情。</p><p>回放只向前推进，需要回到过去时请新建练习，旧账户记录保留。账户与成交记录保存在本地服务器，浏览器只保存最近使用的账户标识；刷新可恢复，清除浏览器存储不会删除服务器中的账户。数据源发生变化时旧练习将停止推进，请开始新练习。</p></div></details>
+    <footer><span>Stock Replay · 模拟交易</span><span>行情只读 · 上海交易时间 · 本地保存</span><a href="/">返回行情页面 ↗</a></footer>
+  </main>
+  <noscript>模拟交易页面需要启用 JavaScript。</noscript>
+</body>
+</html>

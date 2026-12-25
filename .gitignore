@@ -1,0 +1,15 @@
+.venv/
+.cache/
+local_data/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+config.json
+artifacts/
+*.log
+# Market data stays on disk, outside version control.
+data/
+a_stock_history/
+a_stock_history_15m/
+a_stock_tick/
+*_kline.json

@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f7fa">
+  <title>Stock Replay · 股票时光机</title>
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+  <link rel="stylesheet" href="/static/styles.css">
+  <script defer src="/static/vendor/echarts.min.js"></script>
+  <script defer src="/static/app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="股票时光机首页"><span class="brand-symbol" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span>Stock Replay<small>股票时光机</small></span></a>
+    <div class="search-wrap">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.7"></circle><path d="m16 16 4.4 4.4"></path></svg>
+      <input id="stock-search" type="search" autocomplete="off" placeholder="搜索股票名称或代码" aria-label="搜索股票名称或代码" aria-controls="search-results" aria-expanded="false">
+      <div id="search-results" class="search-results" role="listbox" hidden></div>
+    </div>
+    <a class="button button-subtle" href="/practice" style="text-decoration:none">模拟交易</a>
+    <a class="button button-subtle" href="/analysis01" style="text-decoration:none">分析 1 · 放量验证</a>
+    <div class="source-state"><span id="connection-dot" class="status-dot"></span><span id="connection-status">连接本地数据</span><span class="local-label">LOCAL</span></div>
+  </header>
+  <main class="workspace">
+    <div class="page-intro"><div><span class="eyebrow">MARKET REPLAY</span><h1>把行情，交还给时间。</h1></div><p>查看历史走势 · 重现每一刻成交</p></div>
+    <section class="quote-card" aria-label="股票行情">
+      <div class="quote-primary"><div class="stock-heading"><h2 id="stock-name">完美世界</h2><span id="stock-code">002624</span><span class="stock-tag">A 股</span></div><div class="stock-navigation" aria-label="按股票代码切换"><button id="stock-prev" class="button button-subtle" type="button" disabled>← 上一支</button><span id="stock-position" title="按股票代码升序排列">—</span><button id="stock-next" class="button button-subtle" type="button" disabled>下一支 →</button></div><div class="quote-bottom"><strong id="quote-price" class="quote-price">—</strong><div class="quote-change"><span id="quote-change">—</span><small id="quote-context">正在读取历史行情</small></div></div></div>
+      <div class="quote-stats"><div><span>开盘</span><strong id="quote-open">—</strong></div><div><span>最高</span><strong id="quote-high">—</strong></div><div><span>最低</span><strong id="quote-low">—</strong></div><div><span>成交量 <small>手</small></span><strong id="quote-volume">—</strong></div><div><span id="amount-label">成交额</span><strong id="quote-amount">—</strong></div><div><span id="last-stat-label">换手率</span><strong id="quote-extra">—</strong></div></div>
+    </section>
+    <div id="notice" class="notice" role="status" hidden></div>
+    <section class="market-card">
+      <div class="market-nav"><div class="tabs" role="tablist" aria-label="图表类型"><button id="tab-daily" class="tab active" type="button" role="tab" aria-selected="true" aria-controls="daily-panel">K 线 <span>KLINE</span></button><button id="tab-replay" class="tab" type="button" role="tab" aria-selected="false" aria-controls="replay-panel">分时回放 <span>REPLAY</span></button></div><div class="view-label" id="view-label"><span class="tiny-dot"></span> 历史行情</div></div>
+      <div id="daily-panel" role="tabpanel" aria-labelledby="tab-daily">
+        <div class="kline-period-row"><div class="period-switch" role="group" aria-label="K线周期"><button id="period-daily" class="active" type="button" aria-pressed="true">日 K</button><button id="period-15m" type="button" aria-pressed="false">15 分钟</button></div><span id="period-description">每根代表一个交易日 · MA 周期按根计算</span></div><div class="chart-toolbar"><div class="range-buttons" aria-label="历史区间"><button type="button" data-range="60">近 60 日</button><button type="button" data-range="120" class="active">近 120 日</button><button type="button" data-range="250">近一年</button><button type="button" data-range="all">全部</button></div><div class="daily-selection"><label for="daily-date">交易日</label><input id="daily-date" type="date"><button id="practice-selected" class="button button-subtle" type="button" hidden>模拟买卖 · 同看日 K</button><button id="replay-selected" class="button button-subtle" type="button">回放这一天 <span aria-hidden="true">↗</span></button></div></div>
+        <div class="indicator-strip"><strong>MA</strong><span class="ma5">5 <b id="ma5">—</b></span><span class="ma10">10 <b id="ma10">—</b></span><span class="ma20">20 <b id="ma20">—</b></span><span class="ma30">30 <b id="ma30">—</b></span><small id="kline-price-basis" class="source-price">源数据价格 · 复权口径未确认</small></div>
+        <div class="chart-wrap"><div id="daily-chart" class="market-chart" aria-label="日K、成交量与TRIX图"></div><div id="daily-loading" class="chart-empty"><span class="spinner"></span><strong>正在整理历史 K 线</strong><small>合并本地交易记录，保留真实行情</small></div></div>
+        <div class="chart-caption"><span>滚轮缩放 · 拖动浏览 · 双击 K 线回放当日</span><span id="daily-range">—</span></div>
+      </div>
+      <div id="replay-panel" role="tabpanel" aria-labelledby="tab-replay" hidden>
+        <div class="chart-toolbar replay-toolbar"><div class="date-controls"><label for="replay-date">回放交易日</label><input id="replay-date" type="date"><select id="available-dates" aria-label="已有成交归档日期"><option value="">选择成交归档日期</option></select><button id="load-replay" class="button button-subtle" type="button">载入行情</button></div><span id="date-availability" class="muted">正在查找本地成交记录</span></div>
+        <div class="indicator-strip replay-indicators"><strong>分时</strong><span class="price-blue">最新 <b id="replay-latest">—</b></span><span class="average-yellow">均价 <b id="replay-average">—</b></span><span class="reference-label">昨收 <b id="replay-reference">—</b></span><small class="source-price">均价及成交额按成交记录估算</small></div>
+        <div class="chart-wrap"><div id="replay-chart" class="market-chart" aria-label="分时价格、成交量与RSI图"></div><div id="replay-empty" class="chart-empty"><span class="empty-symbol" aria-hidden="true">◷</span><strong>选择一天，让行情重新开始</strong><small>载入后从首笔成交前开始，按交易时间回放</small></div></div>
+        <div class="player"><div class="player-top"><div class="playback-clock"><strong id="replay-time">09:25:00</strong><span id="playback-status">尚未载入</span><span id="replay-count">0 条成交</span></div><div class="player-actions"><button id="replay-reset" class="icon-button" type="button" title="回到开始" aria-label="回到开始">↶</button><button id="step-prev" class="icon-button" type="button" title="上一条成交" aria-label="上一条成交">⏮</button><button id="play-toggle" class="button button-primary" type="button"><span id="play-icon" aria-hidden="true">▶</span><span id="play-label">播放</span></button><button id="step-next" class="icon-button" type="button" title="下一条成交" aria-label="下一条成交">⏭</button><button id="replay-end" class="button button-text" type="button">到结束</button><span class="control-divider"></span><label class="speed-label" for="replay-speed">倍速</label><select id="replay-speed"><option value="1">1×</option><option value="5">5×</option><option value="10" selected>10×</option><option value="30">30×</option><option value="60">60×</option></select></div></div><input id="replay-progress" class="progress-slider" type="range" min="0" max="1000" step="1" value="0" aria-label="回放进度"><div class="player-bottom"><span id="timeline-caption">交易时间轴 · 自动跳过午休</span><div><label for="seek-time">跳转至</label><input id="seek-time" type="time" value="10:00:00" step="1"><button id="seek-button" class="button button-text" type="button">定位</button></div></div></div>
+        <div id="comparison-panel" class="comparison" hidden><div class="section-heading"><div><span class="eyebrow">SESSION COMPLETE</span><h3>收盘数据对照</h3></div><span class="muted">保留记录差异，不补造缺失价格</span></div><div class="table-scroll"><table><thead><tr><th>指标</th><th>历史日 K</th><th>成交记录回放</th><th>差值</th></tr></thead><tbody id="comparison-body"></tbody></table></div></div>
+        <details id="trades-details" class="trades-details"><summary><span>分时成交明细 <small>最近 80 条已回放记录</small></span><span class="details-arrow">⌄</span></summary><div class="table-scroll"><table><thead><tr><th>成交时间</th><th>成交价</th><th>成交量（手）</th><th>方向</th></tr></thead><tbody id="trades-body"><tr><td colspan="4" class="empty-cell">尚无成交记录</td></tr></tbody></table></div></details>
+        <div class="chart-caption"><span>蓝线为成交价格 · 黄线为累计加权均价 · 成交量按分钟聚合</span><span>RSI (6, 12, 24)</span></div>
+      </div>
+    </section>
+    <aside id="data-warnings" class="data-notes" hidden></aside>
+    <footer><span class="footer-brand">Stock Replay</span><span>本地历史行情 · 数据只读 · 上海交易时间</span><span>每段走势，都有自己的时间。</span></footer>
+  </main>
+</body>
+</html>
