@@ -1,5 +1,6 @@
 """Configuration for the local, read-only market data repository."""
 import json
+import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import List, Optional, Union
@@ -41,6 +42,17 @@ class Settings:
     daily_cache_size: int = 16
     tick_cache_size: int = 8
     index_refresh_seconds: float = 15.0
+    kline_project_dir: Path = DATA_ROOT
+    kline_python: Path = Path(sys.executable)
+    kline_update_dir: Path = PROJECT_ROOT / "local_data" / "kline_updates"
+
+    @property
+    def all_history_dirs(self):
+        return self.history_dirs + [self.kline_update_dir / "d"]
+
+    @property
+    def all_history_15m_dirs(self):
+        return self.history_15m_dirs + [self.kline_update_dir / "15m"]
 
     def __post_init__(self):
         for key in ("history_dirs", "history_15m_dirs"):
@@ -51,9 +63,13 @@ class Settings:
         self.tick_root = _path(self.tick_root, "tick_root")
         self.cache_dir = _path(self.cache_dir, "cache_dir")
         self.paper_db = _path(self.paper_db, "paper_db")
+        for key in ("kline_project_dir", "kline_python", "kline_update_dir"):
+            setattr(self, key, _path(getattr(self, key), key))
         if not isinstance(self.host, str) or self.host not in ("127.0.0.1", "localhost"):
             raise ValueError("host 仅支持本机地址 127.0.0.1 或 localhost")
         for source in self.history_dirs + self.history_15m_dirs + [self.tick_root]:
+            if self.kline_update_dir == source or source in self.kline_update_dir.parents or self.kline_update_dir in source.parents:
+                raise ValueError("kline_update_dir 必须与原行情目录分开：" + str(source))
             if self.cache_dir == source or source in self.cache_dir.parents:
                 raise ValueError("cache_dir 不能位于源数据目录内：" + str(source))
             if self.paper_db == source or source in self.paper_db.parents:
@@ -98,7 +114,7 @@ def load_settings(path: Optional[Union[str, Path]] = None) -> Settings:
             if not isinstance(values[key], list):
                 raise ValueError(key + " 必须是目录列表")
             values[key] = [relative(item) for item in values[key]]
-    for key in ("tick_root", "cache_dir", "paper_db"):
+    for key in ("tick_root", "cache_dir", "paper_db", "kline_project_dir", "kline_python", "kline_update_dir"):
         if key in values:
             values[key] = relative(values[key])
     return Settings(**values)

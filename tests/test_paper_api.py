@@ -32,7 +32,7 @@ class PaperApiTests(unittest.TestCase):
             path.mkdir()
         self.settings = Settings(history_dirs=[self.history], history_15m_dirs=[self.minutes],
                                  tick_root=self.ticks, cache_dir=self.root / "cache",
-                                 paper_db=self.root / "ledger" / "paper.sqlite3")
+                                 paper_db=self.root / "ledger" / "paper.sqlite3", kline_update_dir=self.root / "updates")
         self.bars = []
         daily = [{"day": 20250829, "open": 9, "high": 9, "low": 9, "close": 9,
                   "volume": 100, "amount_wan": .09, "change": 0}]
@@ -1016,10 +1016,12 @@ class PaperApiTests(unittest.TestCase):
         for directory in (self.history, self.minutes, self.ticks):
             with self.subTest(directory=directory), self.assertRaisesRegex(ValueError, "paper_db"):
                 Settings(history_dirs=[self.history], history_15m_dirs=[self.minutes], tick_root=self.ticks,
-                         cache_dir=self.root / "cache", paper_db=directory / "ledger.sqlite3")
+                         cache_dir=self.root / "cache", paper_db=directory / "ledger.sqlite3",
+                         kline_update_dir=self.root / "updates")
         config = self.root / "config.json"
         config.write_text(json.dumps({"history_dirs": ["history"], "history_15m_dirs": ["minutes"],
-            "tick_root": "ticks", "cache_dir": "cache", "paper_db": "practice/accounts.sqlite3"}), encoding="utf-8")
+            "tick_root": "ticks", "cache_dir": "cache", "paper_db": "practice/accounts.sqlite3",
+            "kline_update_dir": "updates"}), encoding="utf-8")
         loaded = load_settings(config)
         self.assertEqual(loaded.paper_db, self.root / "practice" / "accounts.sqlite3")
         self.assertFalse(loaded.paper_db.exists())

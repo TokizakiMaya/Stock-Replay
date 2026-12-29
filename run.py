@@ -30,7 +30,7 @@ def main():
         print("配置错误: " + str(exc), file=sys.stderr)
         return 1
     print("Stock Replay: http://{}:{}".format(settings.host, port), flush=True)
-    print("按 Ctrl+C 结束服务；股票源数据只读。", flush=True)
+    print("按 Ctrl+C 结束服务；历史源文件只读，网页更新写入独立更新目录。", flush=True)
     uvicorn.run(app, host=settings.host, port=port, log_level="info")
     return 0
 

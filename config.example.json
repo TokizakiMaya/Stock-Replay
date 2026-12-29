@@ -19,6 +19,8 @@
   "tick_root": "D:/work/python_work/stock_tool/a_stock_tick",
   "cache_dir": ".cache",
   "paper_db": "local_data/paper.sqlite3",
+  "kline_project_dir": "D:/work/python_work/stock_tool",
+  "kline_update_dir": "local_data/kline_updates",
   "host": "127.0.0.1",
   "port": 8765
 }

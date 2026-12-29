@@ -24,7 +24,7 @@ class IntradayTests(unittest.TestCase):
             path.mkdir()
         self.settings = Settings(history_dirs=[self.daily], history_15m_dirs=[self.first, self.second],
                                  tick_root=self.ticks, cache_dir=self.root / "cache", index_refresh_seconds=0,
-                                 daily_cache_size=2)
+                                 daily_cache_size=2, kline_update_dir=self.root / "updates")
         self.repo = Repository(self.settings)
 
     def tearDown(self):
@@ -164,12 +164,12 @@ class IntradayTests(unittest.TestCase):
     def test_minute_config_relative_paths_and_source_protection(self):
         config = self.root / "config.json"
         config.write_text(json.dumps({"history_dirs": [], "history_15m_dirs": ["first", "second"],
-                                      "tick_root": "ticks", "cache_dir": "cache"}), encoding="utf-8")
+                                      "tick_root": "ticks", "cache_dir": "cache", "kline_update_dir": "updates"}), encoding="utf-8")
         settings = load_settings(config)
         self.assertEqual(settings.history_15m_dirs, [self.first, self.second])
         with self.assertRaisesRegex(ValueError, "源数据目录"):
             Settings(history_dirs=[], history_15m_dirs=[self.first], tick_root=self.ticks,
-                     cache_dir=self.first / "cache")
+                     cache_dir=self.first / "cache", kline_update_dir=self.root / "updates")
         config.write_text('{"history_15m_dirs": "bad"}', encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "目录列表"):
             load_settings(config)

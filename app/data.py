@@ -126,7 +126,7 @@ class Repository:
         # highest priority source. Never read complete daily JSON for search.
         sources = {}
         # Daily metadata takes precedence for stocks available in both sources.
-        for directory in self.settings.history_15m_dirs + self.settings.history_dirs:
+        for directory in self.settings.all_history_15m_dirs + self.settings.all_history_dirs:
             try:
                 with os.scandir(directory) as entries:
                     for entry in entries:
@@ -172,6 +172,34 @@ class Repository:
             records = self._stocks()
             return [{"code": code, "name": records[code]["name"]} for code in sorted(records)]
 
+    def refresh(self, code=None):
+        """Make newly downloaded symbols visible on the next request."""
+        with self._lock:
+            # Existing stocks keep their catalog metadata. New symbols still
+            # invalidate the catalog; per-stock data caches use file signatures.
+            if code is None or self._stock_index is None or code not in self._stock_index:
+                self._stock_checked = float("-inf")
+            for cache in (self._daily_cache, self._intraday_cache):
+                if code is None:
+                    cache.clear()
+                else:
+                    for key in list(cache):
+                        if key[0] == code:
+                            del cache[key]
+
+    def _check_update_transaction(self, code):
+        # A failed file replacement must not expose one half of a pair. Normal
+        # readers sharing this repository wait on _lock until commit completes.
+        for path in (self.settings.kline_update_dir / "transactions").glob("pair-*/journal.json"):
+            try:
+                journal = json.loads(path.read_text(encoding="utf-8"))
+            except FileNotFoundError:
+                continue
+            except (OSError, ValueError) as exc:
+                raise ValueError("行情同步事务待恢复，请重启本地服务") from exc
+            if journal.get("code") == code and journal.get("phase") not in ("committed", "rolled_back"):
+                raise ValueError("该股票的双周期同步事务待恢复，请重启本地服务")
+
     def stocks(self, query="", limit=50):
         if not isinstance(query, str):
             raise ValueError("搜索内容必须是字符串")
@@ -186,7 +214,8 @@ class Repository:
     def daily(self, code):
         validate_code(code)
         with self._lock:
-            paths = [directory / (code + "_kline.json") for directory in self.settings.history_dirs]
+            self._check_update_transaction(code)
+            paths = [directory / (code + "_kline.json") for directory in self.settings.all_history_dirs]
             paths = [path for path in paths if path.is_file()]
             if not paths:
                 raise FileNotFoundError("未找到股票 " + code + " 的日 K 数据")
@@ -275,7 +304,8 @@ class Repository:
         """Read source-labelled 15-minute bars; never collapse bars by day."""
         validate_code(code)
         with self._lock:
-            paths = [directory / (code + "_kline.json") for directory in self.settings.history_15m_dirs]
+            self._check_update_transaction(code)
+            paths = [directory / (code + "_kline.json") for directory in self.settings.all_history_15m_dirs]
             paths = [path for path in paths if path.is_file()]
             if not paths:
                 raise FileNotFoundError("未找到股票 " + code + " 的 15 分钟 K 线数据")

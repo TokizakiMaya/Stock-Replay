@@ -595,7 +595,11 @@
       text('connection-status', okay ? '本地数据已连接' : '数据路径待配置');
       if (status.warnings?.length) notify(status.warnings.join('；'));
     }).catch((error) => { $('connection-dot').className = 'status-dot offline'; text('connection-status', '本地服务未连接'); notify(error.message, true); });
-    await selectStock('002624', '完美世界');
+    const query = new URLSearchParams(window.location.search);
+    const requestedCode = query.get('code');
+    const code = /^[0-9]{6}$/.test(requestedCode || '') ? requestedCode : '002624';
+    state.period = query.get('period') === '15m' ? '15m' : 'd';
+    await selectStock(code, code === '002624' ? '完美世界' : '');
   }
   init().catch((error) => { notify(`页面载入失败：${error.message}`, true); chartMessage('daily-loading', '页面载入失败', error.message); });
 })();

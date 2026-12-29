@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f7fa">
+  <title>同步 K 线 · Stock Replay</title>
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/update.css">
+  <script defer src="/static/update.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/"><span class="brand-symbol" aria-hidden="true">▥</span><span>Stock Replay<small>股票时光机</small></span></a>
+    <nav aria-label="页面导航"><a href="/">K 线与分时回放</a><a href="/practice">模拟交易</a><a href="/update" class="active" aria-current="page">更新 K 线</a></nav>
+    <span class="local-badge"><i></i>本地行情管理</span>
+  </header>
+  <main class="workspace">
+    <div class="intro"><div><span class="eyebrow">MARKET DATA SYNC</span><h1>一键同步本地 K 线</h1><p>日 K 与 15 分钟 K 线一起更新，自动续接已有数据。</p></div><a href="/" class="button subtle">返回 K 线 <span aria-hidden="true">↗</span></a></div>
+    <div id="notice" class="notice" role="alert" hidden></div>
+    <section class="panel positions-panel" aria-labelledby="positions-title">
+      <div class="position-heading"><div><h2 id="positions-title">本地行情同步位置</h2><p id="positions-coverage">正在核验已有股票数据…</p></div><span id="index-status" class="status-badge">待核验</span><button id="refresh" type="button" class="button text-button">刷新状态</button></div>
+      <dl class="position-grid">
+        <div><dt>日 K 截止范围</dt><dd id="daily-position">待核验</dd></div>
+        <div><dt>15 分钟 K 截止范围</dt><dd id="minute-position">待核验</dd></div>
+        <div><dt>两周期共同同步截止</dt><dd id="synced-position">待核验</dd></div>
+        <div><dt>未同步或待核验</dt><dd id="unsynced-count">待核验</dd></div>
+      </dl>
+      <progress id="index-progress" max="1" value="0" aria-label="已有股票数据核验进度"></progress>
+      <p id="index-message" class="index-message" role="status">首次打开时会在后台扫描已有数据。</p>
+      <p id="positions-note" class="positions-note">核验完成前，显示的截止日期仅代表已核验部分。</p>
+    </section>
+    <div class="update-layout">
+      <section class="panel setup" aria-labelledby="setup-title">
+        <div class="panel-heading"><span class="step">01</span><div><h2 id="setup-title">同步最新行情</h2><p>无需选择周期或日期。</p></div></div>
+        <form id="update-form">
+          <div class="sync-periods" aria-label="同步周期"><span>日 K</span><span aria-hidden="true">+</span><span>15 分钟 K</span></div>
+          <div class="sync-target"><span>本次自动同步目标</span><strong id="sync-target">正在读取…</strong><small>按上海时间选择已收盘区间，实际同步位置以两个周期共同完整的日期为准。</small></div>
+          <button id="start-update" type="submit" class="button primary start-button" disabled><span>一键同步全部本地股票</span><span aria-hidden="true">→</span></button>
+          <p id="provider-note" class="provider-note">正在检查两个行情接口…</p>
+          <fieldset id="update-fields" disabled>
+            <details id="scope-settings" class="scope-settings"><summary>股票范围设置 <span id="scope-summary">全部本地股票</span></summary>
+              <div class="field"><label for="scope">股票范围</label><select id="scope"><option value="all" selected>本地全部股票</option><option value="selected">指定股票</option></select><small id="scope-note">同步已收录股票，不会自动扩展股票列表。</small></div>
+              <div id="codes-field" class="field" hidden><label for="codes">股票代码</label><textarea id="codes" rows="3" spellcheck="false" placeholder="002624, 000001, 600000" aria-describedby="codes-help"></textarea><small id="codes-help">支持逗号、空格或换行分隔，自动去重。</small></div>
+            </details>
+          </fieldset>
+          <p class="sync-explanation">两个周期分别续接并核验。一边延迟返回时，先保存共同完整的日期，尾部等待重试续接；内部缺口不提交。休市或停牌没有新增记录本身不等于失败。</p>
+          <p class="background-note">任务在本地服务后台运行，离开网页也可继续；请保持服务运行。</p>
+        </form>
+      </section>
+      <section class="panel progress-panel" aria-labelledby="progress-title">
+        <div class="panel-heading"><span class="step">02</span><div><h2 id="progress-title">同步进度</h2><p>逐只股票处理，两个周期共同完成后才记为成功。</p></div><span id="job-status" class="status-badge">尚无任务</span></div>
+        <div class="history-row"><label for="job-history">任务记录</label><select id="job-history"><option value="">正在读取…</option></select></div>
+        <div id="job-empty" class="empty-state"><span aria-hidden="true">↻</span><strong>一次同步，两个周期</strong><p>点击一键同步即可更新全部本地股票。<br>已有任务会自动恢复显示。</p></div>
+        <div id="job-detail" hidden>
+          <div class="progress-summary"><div><strong id="progress-count">0 / 0</strong><span>只股票已处理</span></div><span id="progress-percent">0%</span></div>
+          <progress id="job-progress" max="1" value="0" aria-label="股票同步进度"></progress>
+          <div class="job-context"><span id="job-range">—</span><span id="current-code">等待开始</span></div>
+          <div class="metrics"><div><span id="succeeded-label">同步成功</span><strong id="succeeded">0</strong></div><div><span id="empty-label">已核验无新增</span><strong id="empty">0</strong></div><div><span id="failed-label">未同步 / 失败</span><strong id="failed">0</strong></div></div>
+          <p id="job-message" class="job-message" role="status"></p>
+          <div class="job-actions"><button id="cancel" class="button subtle" type="button" hidden>停止同步</button><button id="retry" class="button subtle" type="button" hidden>继续未同步与未完成股票</button><a id="view-klines" href="/" class="button primary" hidden>查看 K 线 <span aria-hidden="true">↗</span></a></div>
+          <div class="results-heading"><h3>股票结果与同步位置</h3><span id="results-count"></span></div>
+          <div class="table-scroll"><table class="sync-results"><thead><tr><th>股票代码</th><th>状态</th><th>日 K 截止</th><th>15 分钟截止</th><th>共同同步截止</th><th>本次记录</th><th>说明</th></tr></thead><tbody id="results"></tbody></table></div>
+          <details class="logs"><summary>任务日志</summary><pre id="job-logs"></pre></details>
+        </div>
+      </section>
+    </div>
+    <details class="connection panel connection-config"><summary>行情接口与保存位置</summary>
+      <p id="connection-status" role="status">正在检查本地项目与运行环境…</p>
+      <ul class="provider-details"><li id="daily-provider">日 K：正在检查…</li><li id="minute-provider">15 分钟 K：正在检查…</li></ul>
+      <dl class="connection-details"><div><dt>API 项目</dt><dd id="project-dir">—</dd></div><div><dt>日 K 保存位置</dt><dd id="daily-output">—</dd></div><div><dt>15 分钟 K 保存位置</dt><dd id="minute-output">—</dd></div></dl>
+    </details>
+    <aside class="data-note"><strong>同步后即可在图表中读取</strong><p>新数据合并到独立更新目录，保留已有历史文件。接口无法覆盖的历史缺口会显示在股票结果中，重新打开 K 线页面可读取更新结果。</p><ul id="config-notes"></ul></aside>
+    <footer><span>Stock Replay</span><span>本地保存 · 双周期同步 · 上海交易时间</span></footer>
+  </main>
+</body>
+</html>

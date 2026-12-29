@@ -20,6 +20,7 @@ class RepositoryTests(unittest.TestCase):
             path.mkdir()
         self.settings = Settings(history_dirs=[self.first, self.second], history_15m_dirs=[], tick_root=self.tick,
                                  cache_dir=self.root / "cache", index_refresh_seconds=0,
+                                 kline_update_dir=self.root / "updates",
                                  daily_cache_size=2, tick_cache_size=2)
         self.repo = Repository(self.settings)
 
@@ -175,7 +176,8 @@ class RepositoryTests(unittest.TestCase):
 
     def test_config_relative_paths_and_validation(self):
         path = self.root / "config.json"
-        path.write_text(json.dumps({"history_dirs": ["first", "second"], "tick_root": "ticks", "cache_dir": "cache", "port": 9999}), encoding="utf-8")
+        path.write_text(json.dumps({"history_dirs": ["first", "second"], "tick_root": "ticks", "cache_dir": "cache", "port": 9999,
+                                   "kline_update_dir": "updates"}), encoding="utf-8")
         settings = load_settings(path)
         self.assertEqual(settings.history_dirs, [self.first, self.second])
         self.assertEqual(settings.tick_root, self.tick)
@@ -186,7 +188,7 @@ class RepositoryTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "目录列表"):
             load_settings(path)
         with self.assertRaises(ValueError):
-            Settings(port=0)
+            Settings(port=0, kline_update_dir=self.root / "updates")
 
     def test_config_bad_types_and_nonlocal_host_are_readable_errors(self):
         path = self.root / "invalid-config.json"
@@ -200,18 +202,20 @@ class RepositoryTests(unittest.TestCase):
                     load_settings(path)
         for values in ({"history_dirs": None}, {"tick_root": None}, {"cache_dir": []}):
             with self.subTest(direct=values), self.assertRaises(ValueError):
-                Settings(**values)
+                Settings(**values, kline_update_dir=self.root / "updates")
         for host in ("127.0.0.1", "localhost"):
-            self.assertEqual(Settings(host=host).host, host)
+            self.assertEqual(Settings(host=host, kline_update_dir=self.root / "updates").host, host)
         with self.assertRaises(ValueError):
             load_settings(123)
 
     def test_cache_cannot_write_inside_any_source_directory(self):
         for cache in (self.first, self.first / "cache", self.tick, self.tick / "sub" / "cache"):
             with self.subTest(cache=cache), self.assertRaisesRegex(ValueError, "源数据目录"):
-                Settings(history_dirs=[self.first], tick_root=self.tick, cache_dir=cache)
+                Settings(history_dirs=[self.first], tick_root=self.tick, cache_dir=cache,
+                         kline_update_dir=self.root / "updates")
         # A similarly named sibling is not a child of the source directory.
-        accepted = Settings(history_dirs=[self.first], tick_root=self.tick, cache_dir=self.root / "ticks-cache")
+        accepted = Settings(history_dirs=[self.first], tick_root=self.tick, cache_dir=self.root / "ticks-cache",
+                            kline_update_dir=self.root / "updates")
         self.assertEqual(accepted.cache_dir, self.root / "ticks-cache")
 
 

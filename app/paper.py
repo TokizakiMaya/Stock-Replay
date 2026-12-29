@@ -117,14 +117,21 @@ class PaperStore:
         if settings is None:
             return []  # Synthetic repositories still use immutable SQLite snapshots.
         result = []
-        for kind, directories in (("daily", settings.history_dirs), ("minute", settings.history_15m_dirs)):
+        for kind, original, directories in (
+            ("daily", settings.history_dirs, getattr(settings, "all_history_dirs", settings.history_dirs)),
+            ("minute", settings.history_15m_dirs, getattr(settings, "all_history_15m_dirs", settings.history_15m_dirs)),
+        ):
             for directory in directories:
                 path = Path(directory) / (code + "_kline.json")
                 try:
                     stat = path.stat()
                     result.append([kind, str(path.resolve()), stat.st_size, stat.st_mtime_ns])
                 except FileNotFoundError:
-                    result.append([kind, str(path.resolve()), None, None])
+                    # Adding the updater must not invalidate old accounts until
+                    # a stock actually has an overlay file. Original paths keep
+                    # their historical missing-file signature convention.
+                    if directory in original:
+                        result.append([kind, str(path.resolve()), None, None])
         return result
 
     def _snapshot(self, code):

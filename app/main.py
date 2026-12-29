@@ -26,10 +26,26 @@ from .paper import PaperConflict, PaperStore
 from .navigation import PaperNavigator
 from .signal_navigation import SignalNavigator
 from .screener import MacdScreenService
+from .kline_update import KlineUpdateService, UpdateConflict
 
 STATIC_DIR = Path(__file__).parent / "static"
 ANALYSIS01_REPORT = Path(__file__).resolve().parent.parent / "artifacts" / "analysis01" / "full" / "report.html"
 LOG = logging.getLogger(__name__)
+
+
+class KlineUpdateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    period: Literal["d", "15m"]
+    scope: Literal["selected", "all"] = "selected"
+    codes: List[str] = Field(default_factory=list, max_length=10000)
+    start: str
+    end: str
+
+
+class KlineSyncRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    scope: Literal["selected", "all"] = "all"
+    codes: List[str] = Field(default_factory=list, max_length=10000)
 
 
 class ReplayRequest(BaseModel):
@@ -182,11 +198,13 @@ def create_app(settings: Optional[Settings] = None, repository=None) -> FastAPI:
     # A separate repository instance keeps a whole-market scan from holding
     # the foreground charts' data lock or evicting their small LRU caches.
     screen_service = MacdScreenService(Repository(settings) if repository is None else repo)
+    update_service = KlineUpdateService(settings, repo)
 
     @asynccontextmanager
     async def lifespan(application):
         yield
         screen_service.close()
+        update_service.close()
 
     app = FastAPI(title="Stock Replay", version="1.0.0", docs_url="/api/docs", redoc_url=None,
                   lifespan=lifespan)
@@ -195,6 +213,7 @@ def create_app(settings: Optional[Settings] = None, repository=None) -> FastAPI:
     app.state.settings = settings
     app.state.paper_store = None
     app.state.screen_service = screen_service
+    app.state.update_service = update_service
     paper_lock = threading.Lock()
 
     def paper_store():
@@ -211,7 +230,7 @@ def create_app(settings: Optional[Settings] = None, repository=None) -> FastAPI:
         origin = request.headers.get("origin")
         if request.method in {"POST", "PUT", "PATCH", "DELETE"} and origin:
             if origin.rstrip("/") != str(request.base_url).rstrip("/"):
-                return JSONResponse({"detail": "仅接受本网页发出的回放操作"}, status_code=403)
+                return JSONResponse({"detail": "仅接受本网页发出的操作"}, status_code=403)
         response = await call_next(request)
         if request.url.path.startswith("/api/"):
             response.headers["Cache-Control"] = "no-store"
@@ -227,6 +246,7 @@ def create_app(settings: Optional[Settings] = None, repository=None) -> FastAPI:
         return JSONResponse({"detail": str(exc)}, status_code=400)
 
     @app.exception_handler(PaperConflict)
+    @app.exception_handler(UpdateConflict)
     async def paper_conflict(request, exc):
         return JSONResponse({"detail": str(exc)}, status_code=409)
 
@@ -241,10 +261,10 @@ def create_app(settings: Optional[Settings] = None, repository=None) -> FastAPI:
 
     @app.get("/api/status")
     def status():
-        available = [directory for directory in settings.history_dirs if directory.is_dir()]
-        available_15m = [directory for directory in settings.history_15m_dirs if directory.is_dir()]
+        available = [directory for directory in settings.all_history_dirs if directory.is_dir()]
+        available_15m = [directory for directory in settings.all_history_15m_dirs if directory.is_dir()]
         warnings = []
-        if len(available) != len(settings.history_dirs):
+        if any(not directory.is_dir() for directory in settings.history_dirs):
             warnings.append("部分日 K 目录不存在，请检查 config.json")
         if not settings.tick_root.is_dir():
             warnings.append("成交数据目录不存在，请检查 config.json")
@@ -325,6 +345,42 @@ def create_app(settings: Optional[Settings] = None, repository=None) -> FastAPI:
     @app.get("/practice", include_in_schema=False)
     def practice():
         return FileResponse(STATIC_DIR / "practice.html", headers={"Cache-Control": "no-cache"})
+
+    @app.get("/update", include_in_schema=False)
+    def update_page():
+        return FileResponse(STATIC_DIR / "update.html", headers={"Cache-Control": "no-cache"})
+
+    @app.get("/api/kline-update/config")
+    def kline_update_config():
+        return update_service.config()
+
+    @app.get("/api/kline-update/positions")
+    def kline_update_positions():
+        return update_service.positions_status()
+
+    @app.post("/api/kline-update/sync", status_code=202)
+    def kline_update_sync(body: KlineSyncRequest):
+        return update_service.start_sync(**body.model_dump())
+
+    @app.get("/api/kline-update/jobs")
+    def kline_update_jobs():
+        return {"jobs": update_service.list_jobs()}
+
+    @app.get("/api/kline-update/jobs/{job_id}")
+    def kline_update_get(job_id: str):
+        return update_service.get(job_id)
+
+    @app.post("/api/kline-update/jobs", status_code=202)
+    def kline_update_start(body: KlineUpdateRequest):
+        return update_service.start(**body.model_dump())
+
+    @app.post("/api/kline-update/jobs/{job_id}/cancel")
+    def kline_update_cancel(job_id: str):
+        return update_service.cancel(job_id)
+
+    @app.post("/api/kline-update/jobs/{job_id}/retry", status_code=202)
+    def kline_update_retry(job_id: str):
+        return update_service.retry(job_id)
 
     @app.get("/api/paper/accounts")
     def paper_accounts(limit: int = Query(default=20, ge=1, le=100)):
